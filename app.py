@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from pulse.analyze import analyze
-from pulse.generate import build_fee_explainer, build_pulse, doc_entry, email, word_count
+from pulse.generate import build_fee_explainer, build_pulse, doc_entry, email, theme_evidence, word_count
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CSV = ROOT / "data" / "groww_reviews.csv"
@@ -48,10 +48,10 @@ def run(path: str, week_of: str):
     ins = analyze(path)
     pulse = build_pulse(ins, week_of)
     fee = build_fee_explainer(ins)
-    return ins, pulse, fee
+    return ins, pulse, fee, theme_evidence(ins)
 
 
-ins, pulse_md, fee = run(str(csv_path), week_of)
+ins, pulse_md, fee, evidence = run(str(csv_path), week_of)
 
 # ---------------- Step 1 ----------------
 st.header("Step 1 · Review intelligence")
@@ -91,10 +91,27 @@ with a:
     st.caption(f"{word_count(pulse_md)} / 250 words")
     st.markdown(pulse_md)
     st.download_button("Download pulse (.md)", pulse_md, "weekly_pulse.md")
+    with st.expander("🔎 Retrieved evidence per theme (BM25 over reviews → LLM context)"):
+        st.caption("The most relevant 1–3★ reviews per top theme. If GEMINI_API_KEY is set, these are the only "
+                   "reviews Gemini sees when sharpening the key observation.")
+        for th, rs in evidence.items():
+            st.markdown(f"**{th}**")
+            for r in rs:
+                st.markdown(f"- `{r['score']}` · {r['rating']}★ · {r['text'][:220]}")
 with b:
     st.header("Step 3 · Fee explainer")
     st.markdown(fee["markdown"])
     st.download_button("Download explainer (.md)", fee["markdown"], "fee_explainer.md")
+    with st.expander("🔎 How this explainer was retrieved (RAG)"):
+        ret = fee["retrieval"]
+        st.caption("Query = detected fee issue + users' own complaint sentences. BM25 ranks the official fact "
+                   "chunks in data/fee_corpus.json; chunks below the threshold are dropped, and if none pass, "
+                   "the workflow refuses. Bullets are the retrieved text verbatim, each cited.")
+        st.markdown("**Query**")
+        st.code(ret["query"], language=None)
+        kept = {h["id"] for h in ret["hits"]}
+        st.dataframe(pd.DataFrame([{**r, "used": "✅" if r["id"] in kept else ""} for r in ret["ranking"]]),
+                     hide_index=True, width="stretch")
 
 # ---------------- MCP actions (approval-gated) ----------------
 st.header("Step 4 · MCP actions: requires your approval")

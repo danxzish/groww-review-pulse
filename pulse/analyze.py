@@ -78,6 +78,7 @@ class Insights:
     quotes: list                  # dicts: theme, rating, date, thumbs, text
     fee_issue: dict               # key, label, mentions, share_of_fee_theme, examples
     weekly: pd.DataFrame = field(default=None)
+    reviews: pd.DataFrame = field(default=None)   # themed substantive reviews: the retrieval pool
 
 
 def load(path) -> pd.DataFrame:
@@ -193,7 +194,7 @@ def analyze(path, min_words=6, weeks=12) -> Insights:
         window=(start.strftime("%d %b %Y"), end.strftime("%d %b %Y")),
         n_total=n_total, n_substantive=len(sub), rating_dist=rating_dist,
         themes=g, top_themes=top, quotes=pick_quotes(tagged, top), fee_issue=detect_fee_issue(sub),
-        weekly=weekly,
+        weekly=weekly, reviews=tagged[["date", "rating", "thumbs_up", "text", "theme"]].reset_index(drop=True),
     )
 
 
