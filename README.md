@@ -9,7 +9,7 @@ then **logs and shares them through MCP tools, only after a human approves**.
 | | |
 |---|---|
 | **Product** | Groww (same product as Milestone 4) |
-| **Prototype** | `<paste your Streamlit URL here>` |
+| **Prototype** | https://groww-review-pulse-danxzish.streamlit.app |
 | **Input** | 8,000 public Play Store reviews, 11 Oct – 14 Dec 2026 (~9 weeks) → `data/groww_reviews.csv` |
 | **Fee issue found** | **Brokerage & DP charges on stock orders not visible upfront**: 86 reviews mention it, 14 explicitly say charges weren't shown or explained |
 | **MCP actions** | `append_to_doc` (notes doc / Google Doc) and `create_email_draft` (.eml / Gmail draft), both approval-gated |
