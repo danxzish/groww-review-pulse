@@ -1,0 +1,96 @@
+{
+  "last_checked": "16 Dec 2026",
+  "titles": {
+    "brokerage_dp": "Brokerage & DP charges on Groww stock orders",
+    "mtf_pledge": "MTF interest and pledge charges on Groww"
+  },
+  "sources": {
+    "S2": {
+      "title": "Groww Pricing (official)",
+      "url": "https://groww.in/pricing"
+    },
+    "S3": {
+      "title": "Groww Help: Where can I see the fees I've been charged?",
+      "url": "https://groww.in/help/stocks/sx-pricing/where-can-i-see-the-fees-i-ve-been-charged--43"
+    }
+  },
+  "chunks": [
+    {
+      "id": "brokerage",
+      "source": "S2",
+      "order": 1,
+      "text": "Brokerage on stocks (delivery and intraday) is ₹20 or 0.1% of the order value per executed order, whichever is lower, with a minimum of ₹5. It is charged on each executed order, buy or sell.",
+      "scope": "stocks"
+    },
+    {
+      "id": "dp_charge",
+      "source": "S2",
+      "order": 2,
+      "text": "When you sell delivery shares, a DP (depository participant) charge also applies per sell transaction: ₹3.5 depository fee (₹3.25 for women) plus ₹16.5 Groww fee, and Groww's part is ₹0 if the debit value is under ₹100. Intraday trades have no DP charge.",
+      "scope": "stocks"
+    },
+    {
+      "id": "statutory",
+      "source": "S2",
+      "order": 3,
+      "text": "Statutory charges are added by the government and exchanges, not Groww: STT (0.1% on buy and sell for delivery), stamp duty (0.015% on delivery buys), exchange transaction, SEBI turnover and IPFT charges.",
+      "scope": "stocks"
+    },
+    {
+      "id": "gst_stock",
+      "source": "S2",
+      "order": 4,
+      "text": "On stock orders, 18% GST applies to brokerage, DP, exchange transaction, SEBI turnover and IPFT charges. It does not apply to STT or stamp duty.",
+      "scope": "stocks"
+    },
+    {
+      "id": "where_transactions",
+      "source": "S3",
+      "order": 5,
+      "text": "To see what you were charged on a stock order, open 'Stock F&O Balance' → 'All Transactions' → select the transaction. Today's orders appear there after the bill is posted at the end of the day.",
+      "scope": "stocks"
+    },
+    {
+      "id": "where_contract_note",
+      "source": "S3",
+      "order": 6,
+      "text": "Charges for the day's stock orders are also listed in the contract note emailed to you at the end of the day and in the 'Reports' section. During the session, the consolidated total shows under 'Stock Margin'.",
+      "scope": "stocks"
+    },
+    {
+      "id": "mtf_brokerage",
+      "source": "S2",
+      "order": 10,
+      "text": "Margin Trading Facility (MTF) brokerage is 0.1% of the order value per order.",
+      "scope": "mtf"
+    },
+    {
+      "id": "mtf_interest",
+      "source": "S2",
+      "order": 11,
+      "text": "MTF interest is 14.95% per annum on the amount Groww funds for a margin (MTF) position.",
+      "scope": "mtf"
+    },
+    {
+      "id": "mtf_convert",
+      "source": "S2",
+      "order": 12,
+      "text": "Converting an intraday position to MTF costs 0.1% of the order value per order.",
+      "scope": "mtf"
+    },
+    {
+      "id": "pledge",
+      "source": "S2",
+      "order": 13,
+      "text": "Each pledge or unpledge order costs ₹20 per ISIN, and pledge invocation costs ₹20.",
+      "scope": "mtf"
+    },
+    {
+      "id": "gst_mtf",
+      "source": "S2",
+      "order": 14,
+      "text": "For MTF and pledges, 18% GST applies on MTF brokerage, pledge fees and other Groww charges.",
+      "scope": "mtf"
+    }
+  ]
+}

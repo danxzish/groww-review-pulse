@@ -1,14 +1,20 @@
 """Steps 2-3: Weekly product pulse (<=250 words) + fee explainer (<=6 bullets, 2 official links).
 
 Deterministic templates fill every number from the analysis, so nothing is invented.
-If GEMINI_API_KEY is set, Gemini may rewrite the 'key observation' sentence; the result is
-rejected (template kept) if it adds numbers that aren't in the insights or breaks the word cap.
+The fee explainer is retrieval-grounded: BM25 retrieves fact chunks from official Groww pages
+(`pulse/retriever.py`) and the explainer uses ONLY those chunks, each bullet citing its source.
+If GEMINI_API_KEY is set, Gemini may rewrite the 'key observation' sentence, with retrieved
+reviews as its evidence; the result is rejected (template kept) if it adds numbers that aren't
+in the context or breaks the word cap.
 """
 import json
 import os
 import re
 from datetime import date
 from pathlib import Path
+
+from pulse.analyze import scrub
+from pulse.retriever import load_fee_corpus, retrieve_fee_facts, retrieve_reviews
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -88,10 +94,12 @@ def _maybe_llm_obs(obs: str, ins) -> str:
         client = genai.Client(api_key=key)
         facts = json.dumps({"themes": ins.themes.to_dict("records"), "fee_issue": ins.fee_issue["label"],
                             "fee_mentions": ins.fee_issue["mentions"]}, default=str)
+        evidence = "\n".join(f"- [{th}] {r['text'][:300]}" for th, rs in theme_evidence(ins).items() for r in rs)
         resp = client.models.generate_content(
             model=os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
-            contents=f"FACTS: {facts}\nDRAFT: {obs}\nRewrite DRAFT as a sharper 2-sentence key observation for a "
-                     f"product team. Use only numbers from FACTS. No advice to users. Max 50 words.",
+            contents=f"FACTS: {facts}\nRETRIEVED REVIEWS:\n{evidence}\nDRAFT: {obs}\nRewrite DRAFT as a sharper "
+                     f"2-sentence key observation for a product team, grounded in the retrieved reviews. "
+                     f"Use only numbers from FACTS. No advice to users. Max 50 words.",
             config={"temperature": 0.2, "max_output_tokens": 120})
         new = (resp.text or "").strip()
         allowed = set(re.findall(r"\d+(?:\.\d+)?", facts + obs))
@@ -102,20 +110,39 @@ def _maybe_llm_obs(obs: str, ins) -> str:
     return obs
 
 
+def theme_evidence(ins, k: int = 3) -> dict:
+    """Retrieve the k most relevant low-rated reviews per top theme (grounding context for the LLM)."""
+    if getattr(ins, "reviews", None) is None:
+        return {}
+    out = {}
+    for th in ins.top_themes:
+        pool = ins.reviews[ins.reviews.theme == th]
+        out[th] = [{**r, "text": scrub(r["text"])} for r in retrieve_reviews(pool, f"{th} {OBS_SHORT[th]}", k)]
+    return out
+
+
 def build_fee_explainer(ins) -> dict:
-    kb = json.loads((DATA / "fee_kb.json").read_text(encoding="utf-8"))
-    entry = kb["fees"].get(ins.fee_issue["key"])
-    if not entry:
-        raise KeyError(f"No verified explainer for fee issue '{ins.fee_issue['key']}'. Add it to data/fee_kb.json.")
-    bullets = entry["bullets"][:6]
-    md = "\n".join([f"## {entry['title']}", "",
+    """Retrieve -> ground -> cite. Bullets are the retrieved official facts, never generated text."""
+    corpus = load_fee_corpus()
+    ret = retrieve_fee_facts(ins.fee_issue, k=6, corpus=corpus)
+    if ret["refused"]:
+        raise KeyError(f"No official facts retrieved for fee issue '{ins.fee_issue['key']}' "
+                       f"(best score {ret['best']:.1f}). Add verified chunks to data/fee_corpus.json.")
+    hits = sorted(ret["hits"], key=lambda h: h["order"])          # retrieved set, in reading order
+    src_ids = list(dict.fromkeys(h["source"] for h in hits))[:2]   # brief: 2 official links
+    hits = [h for h in hits if h["source"] in src_ids]
+    num = {sid: i for i, sid in enumerate(src_ids, 1)}
+    sources = [corpus["sources"][sid]["url"] for sid in src_ids]
+    bullets = [f"{h['text']} [{num[h['source']]}]" for h in hits]
+    title = corpus["titles"].get(ins.fee_issue["key"], ins.fee_issue["label"])
+    md = "\n".join([f"## {title}", "",
                     f"*Why this note: {ins.fee_issue['mentions']} recent reviews show confusion about "
                     f"{ins.fee_issue['label'][0].lower() + ins.fee_issue['label'][1:]}.*", ""]
                    + [f"- {b}" for b in bullets]
-                   + ["", "**Official sources:** " + " · ".join(entry["sources"][:2]),
-                      f"**Last checked:** {kb['last_checked']}"])
-    return {"title": entry["title"], "bullets": bullets, "sources": entry["sources"][:2],
-            "last_checked": kb["last_checked"], "markdown": md}
+                   + ["", "**Official sources:** " + " · ".join(f"[{i}] {u}" for i, u in enumerate(sources, 1)),
+                      f"**Last checked:** {corpus['last_checked']}"])
+    return {"title": title, "bullets": bullets, "sources": sources, "last_checked": corpus["last_checked"],
+            "markdown": md, "retrieval": ret}
 
 
 def doc_entry(ins, pulse_md: str, fee: dict, day: str | None = None) -> dict:
@@ -139,6 +166,7 @@ def email(ins, pulse_md: str, fee: dict, day: str | None = None) -> tuple[str, s
             f"=== WEEKLY PRODUCT PULSE ===\n{plain_pulse}\n\n"
             f"=== SUPPORT SNIPPET: {fee['title']} (copy-paste ready) ===\n"
             f"Hi! Here's how charges on stock orders work on Groww:\n{snippet}\n"
-            f"Sources: {fee['sources'][0]} | {fee['sources'][1]}\nLast checked: {fee['last_checked']}\n\n"
+            f"Sources: " + " | ".join(f"[{i}] {u}" for i, u in enumerate(fee["sources"], 1))
+            + f"\nLast checked: {fee['last_checked']}\n\n"
             f"— Generated by the Groww Review Pulse workflow (draft, not sent)")
     return subject, body
